@@ -53,6 +53,9 @@ case $target in
       --host=aarch64-apple-darwin
       --with-sysroot="$sysroot"
       LDFLAGS="$ldflags"
+      # The iOS SDK has getentropy() in libSystem but declares it in no
+      # header, so configure finds it and the build fails to compile it.
+      ac_cv_func_getentropy=no
     )
     ;;
   macos-arm64)
