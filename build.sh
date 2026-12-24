@@ -80,7 +80,7 @@ args+=( CC="$cc" CFLAGS="$cflags" )
 mkdir -p "$work" "$dist"
 src=$work/ImageMagick-$IMAGEMAGICK_VERSION
 if [ ! -f "$src/configure" ]; then
-  tarball=$work/ImageMagick-$IMAGEMAGICK_VERSION.tar.xz
+  tarball=${src}.tar.xz
   curl -fsSL --retry 5 --retry-delay 2 -o "$tarball" "$IMAGEMAGICK_URL"
   echo "$IMAGEMAGICK_SHA256  $tarball" | sha256 -c -
   tar -xJf "$tarball" -C "$work"
@@ -107,41 +107,12 @@ common=(
   --with-quantum-depth=16
   --disable-hdri
   --without-x
-  --without-gslib
-  --without-autotrace
-  --without-bzlib
-  --without-zip
-  --without-zlib
-  --without-zstd
-  --without-djvu
-  --without-dmr
-  --without-dps
-  --without-fftw
-  --without-flif
-  --without-fontconfig
-  --without-fpx
-  --without-freetype
-  --without-gvc
-  --without-heic
-  --without-jbig
-  --without-jpeg
-  --without-jxl
-  --without-lcms
-  --without-lqr
-  --without-lzma
-  --without-openexr
-  --without-openjp2
-  --without-pango
-  --without-png
-  --without-raqm
-  --without-raw
-  --without-rsvg
-  --without-tiff
-  --without-uhdr
-  --without-webp
-  --without-wmf
-  --without-xml
 )
+for lib in gslib autotrace bzlib zip zlib zstd djvu dmr dps fftw flif \
+  fontconfig fpx freetype gvc heic jbig jpeg jxl lcms lqr lzma openexr \
+  openjp2 pango png raqm raw rsvg tiff uhdr webp wmf xml; do
+  common+=( --without-"$lib" )
+done
 
 cd "$src"
 # Objects from another target cannot be reused; distclean leaves the tree as
@@ -151,8 +122,7 @@ if [ -f Makefile ]; then
 fi
 cmd=(./configure "${common[@]}" "${args[@]}")
 "${cmd[@]}"
-delegates=$(grep '^#define .*_DELEGATE 1$' config/config.h || true)
-if [ -n "$delegates" ]; then
+if delegates=$(grep '^#define .*_DELEGATE 1$' config/config.h); then
   echo "a delegate was enabled despite the --without flags; refusing to build:" >&2
   printf '%s\n' "$delegates" >&2
   exit 1
