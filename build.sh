@@ -48,7 +48,7 @@ case $target in
     sysroot=$(xcrun --sdk "$sdk" --show-sdk-path)
     cc=$(xcrun --sdk "$sdk" -f clang)
     ldflags="-arch arm64 $min -isysroot $sysroot"
-    cflags="-O2 $ldflags"
+    cflags+=" $ldflags"
     args=(
       --host=aarch64-apple-darwin
       --with-sysroot="$sysroot"
@@ -60,7 +60,7 @@ case $target in
     ;;
   macos-arm64)
     cc=clang
-    cflags="-O2 -arch arm64 -mmacosx-version-min=$mac_min"
+    cflags+=" -arch arm64 -mmacosx-version-min=$mac_min"
     ;;
   linux-x64)
     cc=cc
@@ -151,9 +151,10 @@ if [ -f Makefile ]; then
 fi
 cmd=(./configure "${common[@]}" "${args[@]}")
 "${cmd[@]}"
-if grep -q '^#define .*_DELEGATE 1$' config/config.h; then
+delegates=$(grep '^#define .*_DELEGATE 1$' config/config.h || true)
+if [ -n "$delegates" ]; then
   echo "a delegate was enabled despite the --without flags; refusing to build:" >&2
-  grep '^#define .*_DELEGATE 1$' config/config.h >&2
+  printf '%s\n' "$delegates" >&2
   exit 1
 fi
 make -j"$jobs"

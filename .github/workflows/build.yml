@@ -19,9 +19,6 @@ jobs:
       matrix:
         include:
           - { target: android-arm64, os: ubuntu-24.04 }
-          - { target: ios-device-arm64, os: macos-26 }
-          - { target: ios-simulator-arm64, os: macos-26 }
-          - { target: macos-arm64, os: macos-26 }
           - { target: linux-x64, os: ubuntu-24.04 }
           - { target: win-x64, os: windows-2022 }
     steps:
@@ -34,12 +31,7 @@ jobs:
           msystem: MINGW64
           install: make mingw-w64-x86_64-gcc
       - name: Build
-        if: matrix.os != 'windows-2022'
-        shell: bash
-        run: ./build.sh ${{ matrix.target }}
-      - name: Build (Windows)
-        if: matrix.os == 'windows-2022'
-        shell: msys2 {0}
+        shell: ${{ matrix.os == 'windows-2022' && 'msys2 {0}' || 'bash' }}
         run: ./build.sh ${{ matrix.target }}
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -49,8 +41,48 @@ jobs:
           overwrite: true
           compression-level: 0
 
+  # One macOS job rather than three: the arm64 runners are scarce, and a job
+  # still queued after fifteen minutes is cancelled. The three targets share
+  # one checkout, so building them in turn costs one wait for a runner.
+  apple:
+    name: apple-arm64
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in ios-device-arm64 ios-simulator-arm64 macos-arm64; do
+            ./build.sh "$target"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ios-device-arm64
+          path: dist/imagemagick-ios-device-arm64.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ios-simulator-arm64
+          path: dist/imagemagick-ios-simulator-arm64.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: macos-arm64
+          path: dist/imagemagick-macos-arm64.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+
   release:
-    needs: build
+    needs: [build, apple]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
